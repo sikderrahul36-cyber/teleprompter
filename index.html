@@ -554,129 +554,165 @@ textarea#script::placeholder{color:var(--t4)}
    ============================================================ */
 @media (max-width: 768px) {
 
-  /* Viewport meta already set; prevent text inflation */
   html { -webkit-text-size-adjust: 100%; }
 
-  /* NAV */
+  /* ---- NAV ---- */
   .nav { padding: 0 14px; height: 44px; }
   .nav-sub { display: none; }
 
-  /* LAYOUT: stack sidebar on top as a collapsible drawer */
-  .layout {
-    display: flex;
-    flex-direction: column;
-    grid-template-columns: unset !important;
-    overflow: hidden;
-  }
-  .layout.collapsed { grid-template-columns: unset !important; }
+  /* ---- ROOT HEIGHT CHAIN ---- */
+  /* #setup is already 100vh/flex-column from desktop styles.
+     We just need the layout + script-pane to fill the rest correctly. */
+  #setup { height: 100dvh; height: 100vh; /* fallback */ }
 
-  /* SIDEBAR becomes a slide-down drawer */
+  /* ---- LAYOUT: vertical stack, fills remaining space ---- */
+  .layout,
+  .layout.collapsed {
+    display: flex !important;
+    flex-direction: column !important;
+    grid-template-columns: unset !important;
+    /* subtract nav height so total = 100vh */
+    height: calc(100vh - 44px);
+    height: calc(100dvh - 44px);
+    overflow: hidden;
+    transition: none;
+  }
+
+  /* ---- SIDEBAR: collapsed header strip by default ---- */
   .sidebar {
-    flex-direction: column;
+    width: 100%;
+    flex-shrink: 0;
     border-right: none;
     border-bottom: 1px solid var(--b2);
-    width: 100%;
-    max-height: 44px;          /* collapsed: just the header */
+    /* Only show the header bar (44px) until opened */
+    height: 44px;
+    max-height: 44px;
     overflow: hidden;
-    transition: max-height 0.3s cubic-bezier(0.4,0,0.2,1);
-    flex-shrink: 0;
+    transition: max-height 0.3s cubic-bezier(0.4,0,0.2,1),
+                height 0.3s cubic-bezier(0.4,0,0.2,1);
+    /* Flex children must not overflow */
+    display: flex;
+    flex-direction: column;
   }
-  .sidebar.mobile-open {
-    max-height: 70vh;
-    overflow-y: auto;
-  }
-
-  /* Override the desktop collapsed grid trick */
+  /* Override desktop collapsed-sidebar opacity rules */
   .layout.collapsed .sidebar .sidebar-scroll,
-  .layout.collapsed .sidebar .sidebar-footer { opacity: 1; pointer-events: auto; }
-  .layout.collapsed .sidebar .sidebar-header-label { opacity: 1; }
-  .layout.collapsed .sidebar .sidebar-header { justify-content: space-between; padding: 0 14px 0 16px; }
+  .layout.collapsed .sidebar .sidebar-footer,
+  .sidebar .sidebar-scroll,
+  .sidebar .sidebar-footer {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    transition: none !important;
+  }
+  .layout.collapsed .sidebar .sidebar-header-label,
+  .sidebar .sidebar-header-label { opacity: 1 !important; }
+  .layout.collapsed .sidebar .sidebar-header {
+    justify-content: space-between !important;
+    padding: 0 14px 0 16px !important;
+    border-bottom: 1px solid var(--b2) !important;
+  }
 
+  /* When open: show settings panel up to 65vh */
+  .sidebar.mobile-open {
+    height: auto;
+    max-height: 65vh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Sidebar header — always visible tap target */
   .sidebar-header {
     height: 44px;
+    min-height: 44px;
     flex-shrink: 0;
-    padding: 0 14px 0 16px;
-    justify-content: space-between;
+    padding: 0 14px 0 16px !important;
+    justify-content: space-between !important;
     cursor: pointer;
     user-select: none;
   }
-  .sidebar-header-label { opacity: 1 !important; }
+  /* Hide desktop toggle, show mobile chevron */
+  #panel-toggle { display: none !important; }
+  #mobile-chevron {
+    display: block !important;
+    transition: transform 0.25s;
+    color: var(--t3);
+    font-size: 16px;
+  }
+  .sidebar.mobile-open #mobile-chevron { transform: rotate(180deg); }
 
-  /* Rotate toggle icon on open */
-  .sidebar.mobile-open #panel-toggle i { transform: rotate(180deg); }
-  #panel-toggle i { transition: transform 0.25s; }
+  /* Sidebar internals */
+  .sidebar-scroll { padding: 12px 14px 0; flex-shrink: 0; }
+  .sidebar-footer  { padding: 12px 14px; flex-shrink: 0; }
 
-  /* Sidebar scroll area full width */
-  .sidebar-scroll { padding: 12px 14px 0; }
-  .sidebar-footer { padding: 12px 14px; }
+  /* ---- SCRIPT PANE: fills ALL remaining vertical space ---- */
+  .script-pane {
+    flex: 1 1 0;
+    min-height: 0;        /* critical — allows flex child to shrink */
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
 
-  /* SCRIPT PANE fills remaining space */
-  .script-pane { flex: 1; min-height: 0; }
+  /* Textarea must grow to fill script-pane */
+  textarea#script {
+    flex: 1 1 0;
+    min-height: 0;
+    padding: 16px 14px;
+    font-size: 16px;      /* prevents iOS auto-zoom */
+    line-height: 1.75;
+  }
 
-  /* Script header */
+  /* Script header / tabs / fmt bar */
   .script-header { padding: 0 14px; height: 44px; }
-  .script-meta { gap: 8px; }
+  .script-meta   { gap: 8px; }
   .tabs-bar { padding: 6px 10px 6px 14px; }
-
-  /* Larger touch targets in fmt bar */
-  .fmt-bar { padding: 6px 14px; gap: 4px; }
-  .fmt-btn { width: 34px; height: 32px; }
+  .fmt-bar  { padding: 6px 14px; gap: 4px; }
+  .fmt-btn  { width: 34px; height: 32px; }
   .fmt-hint { display: none; }
+  .shortcut-hint { display: none; }
 
-  /* Textarea comfortable on mobile */
-  textarea#script { padding: 18px 16px; font-size: 16px; line-height: 1.75; }
-
-  /* ---- SIDEBAR INTERNALS: bigger touch targets ---- */
-  input[type=range] { height: 20px; } /* taller hit area */
+  /* ---- SIDEBAR CONTROLS: bigger touch targets ---- */
+  input[type=range] { height: 20px; }
   input[type=range]::-webkit-slider-thumb { width: 20px; height: 20px; }
-
   .seg-btn { padding: 7px 6px; font-size: 12px; }
-  .swatch { width: 28px; height: 28px; }
-  .fw-btn { padding: 8px 4px; }
-
+  .swatch  { width: 28px; height: 28px; }
+  .fw-btn  { padding: 8px 4px; }
   .tog-row { padding: 11px 0; }
   .sw { width: 40px; height: 22px; }
   .sw-track::before { width: 14px; height: 14px; top: 3px; left: 3px; }
   .sw input:checked + .sw-track::before { transform: translateX(18px); }
-
-  /* Launch buttons */
   .btn-launch { padding: 13px 16px; font-size: 14px; }
-
-  /* Shortcut hints hidden on mobile (no keyboard) */
-  .shortcut-hint { display: none; }
 
   /* ---- PROMPTER HUD ---- */
   #hud { height: 48px; padding: 0 12px; }
   .hud-brand { display: none; }
-  .hud-spd-wrap input[type=range] { width: 70px; }
+  #live-spd-wrap input[type=range] { width: 70px; }
   .hud-c { gap: 8px; }
 
   /* ---- CTRL BAR ---- */
-  #ctrl-bar { padding: 0 12px 16px; gap: 6px; flex-wrap: wrap; justify-content: center; }
-  .c-btn { height: 44px; padding: 0 14px; font-size: 13px; }
+  #ctrl-bar {
+    padding: 0 12px 16px;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .c-btn  { height: 44px; padding: 0 14px; font-size: 13px; }
   .c-icon { width: 44px; height: 44px; font-size: 17px; }
 
-  /* Hide live-spd slider in ctrl bar on very small screens */
-  @media (max-width: 400px) {
-    #live-spd-wrap { display: none; }
-  }
-
   /* ---- COUNTDOWN ---- */
-  #cd-ring { width: 160px; height: 160px; }
+  #cd-ring     { width: 160px; height: 160px; }
   #cd-ring svg { width: 160px; height: 160px; }
-  #cd-num { font-size: 72px; }
-  #cd-ring circle.track, #cd-ring circle.progress, #cd-ring circle.ticks {
-    /* scale stroke-dasharray for smaller ring circumference ~424 */
-  }
+  #cd-num      { font-size: 72px; }
 
-  /* Toast */
+  /* ---- TOAST ---- */
   #toast { font-size: 13px; white-space: normal; text-align: center; max-width: 90vw; }
 }
 
 /* Very small screens */
+@media (max-width: 400px) {
+  #live-spd-wrap { display: none; }
+}
 @media (max-width: 380px) {
   .nav-badge { display: none; }
-  .c-btn span { display: none; } /* icon-only ctrl buttons */
 }
 </style>
 </head>
@@ -1107,6 +1143,7 @@ function updateMeta(){
 // PANEL
 let panelCollapsed=false;
 function togglePanel(){
+  if(window.innerWidth<=768)return; // handled by mobile sidebar toggle
   panelCollapsed=!panelCollapsed;
   document.getElementById('layout').classList.toggle('collapsed',panelCollapsed);
   const icon=document.querySelector('#panel-toggle i');
@@ -1436,28 +1473,24 @@ document.addEventListener('keydown',e=>{
 
   const sidebar  = document.querySelector('.sidebar');
   const header   = document.querySelector('.sidebar-header');
-  const panelBtn = document.getElementById('panel-toggle');
   const chevron  = document.getElementById('mobile-chevron');
 
-  function applyMobileState(){
-    if(isMobile()){
-      panelBtn.style.display = 'none';
-      chevron.style.display  = 'block';
-    } else {
-      panelBtn.style.display = '';
-      chevron.style.display  = 'none';
-      sidebar.classList.remove('mobile-open');
-    }
-  }
-
+  // Tap the header bar to expand/collapse on mobile
   header.addEventListener('click', function(e){
     if(!isMobile()) return;
+    // Prevent the desktop panel-toggle button from double-firing
+    e.stopPropagation();
     sidebar.classList.toggle('mobile-open');
-    chevron.style.transform = sidebar.classList.contains('mobile-open') ? 'rotate(180deg)' : '';
+    if(chevron) chevron.style.transform =
+      sidebar.classList.contains('mobile-open') ? 'rotate(180deg)' : '';
   });
 
-  window.addEventListener('resize', applyMobileState);
-  applyMobileState();
+  // Close sidebar when resizing to desktop
+  window.addEventListener('resize', function(){
+    if(!isMobile()) sidebar.classList.remove('mobile-open');
+  });
+
+  // Sidebar starts closed — no mobile-open class on load (nothing to do, just don't add it)
 })();
 
 // THEME TOGGLE
