@@ -714,6 +714,74 @@ textarea#script::placeholder{color:var(--t4)}
 @media (max-width: 380px) {
   .nav-badge { display: none; }
 }
+
+/* CAMERA PiP */
+#cam-pip{
+  position:absolute;
+  z-index:20;
+  border-radius:14px;
+  overflow:hidden;
+  border:2px solid rgba(255,255,255,0.15);
+  box-shadow:0 8px 32px rgba(0,0,0,0.6);
+  background:#000;
+  cursor:grab;
+  transition:border-color 0.2s, box-shadow 0.2s;
+  /* default: bottom-right */
+  bottom:90px;
+  right:20px;
+  width:180px;
+  height:240px;
+}
+#cam-pip:active{cursor:grabbing}
+#cam-pip.pip-hidden{display:none}
+#cam-pip video{
+  width:100%;height:100%;object-fit:cover;
+  display:block;transform:scaleX(-1); /* mirror so it feels natural */
+}
+#cam-pip-label{
+  position:absolute;top:8px;left:0;right:0;
+  text-align:center;font-size:9px;font-weight:700;letter-spacing:0.1em;
+  text-transform:uppercase;color:rgba(255,255,255,0.35);pointer-events:none;
+}
+#cam-pip-off{
+  position:absolute;top:6px;right:7px;
+  width:22px;height:22px;border-radius:50%;
+  background:rgba(0,0,0,0.55);border:1px solid rgba(255,255,255,0.12);
+  color:rgba(255,255,255,0.55);font-size:12px;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:0.15s;z-index:2;
+}
+#cam-pip-off:hover{background:rgba(224,82,82,0.35);color:white;border-color:rgba(224,82,82,0.4)}
+#cam-pip-err{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:8px;
+  background:#0a0a0a;color:rgba(255,255,255,0.35);
+  font-size:11px;text-align:center;padding:12px;line-height:1.4;
+}
+#cam-pip-err i{font-size:24px;color:rgba(255,255,255,0.2)}
+
+/* cam toggle in ctrl-bar */
+.c-btn.cam-on{
+  background:rgba(52,201,122,0.12);
+  border-color:rgba(52,201,122,0.25);
+  color:var(--green);
+}
+.c-btn.cam-on:hover{background:rgba(52,201,122,0.2)}
+
+/* resize handle */
+#cam-pip-resize{
+  position:absolute;bottom:4px;left:50%;transform:translateX(-50%);
+  display:flex;gap:3px;align-items:center;cursor:ns-resize;
+  padding:4px 10px;z-index:3;
+}
+#cam-pip-resize span{
+  width:22px;height:2px;border-radius:2px;
+  background:rgba(255,255,255,0.2);
+}
+
+@media(max-width:768px){
+  #cam-pip{width:130px;height:174px;bottom:80px;right:12px;}
+}
 </style>
 </head>
 <body>
@@ -1022,8 +1090,18 @@ Use Enter for paragraph breaks. Use the cue markers to annotate your script with
     <button class="c-icon" onclick="step(-120)" title="Back (↑)"><i class="ti ti-chevron-up"></i></button>
     <button class="c-btn" onclick="resetPt()"><i class="ti ti-arrow-back-up"></i> Restart</button>
     <button class="c-btn play" id="pp-btn" onclick="togglePP()"><i class="ti ti-player-pause"></i> Pause</button>
+    <button class="c-btn" id="cam-toggle-btn" onclick="toggleCam()" title="Camera preview"><i class="ti ti-camera"></i> Camera</button>
     <button class="c-btn stop" onclick="closePt()"><i class="ti ti-x"></i> Exit</button>
     <button class="c-icon" onclick="step(120)" title="Forward (↓)"><i class="ti ti-chevron-down"></i></button>
+  </div>
+
+  <!-- CAMERA PiP -->
+  <div id="cam-pip" class="pip-hidden">
+    <div id="cam-pip-label">YOU</div>
+    <button id="cam-pip-off" onclick="turnOffCam()" title="Close camera"><i class="ti ti-x"></i></button>
+    <video id="cam-video" autoplay playsinline muted></video>
+    <div id="cam-pip-err" style="display:none"><i class="ti ti-camera-off"></i><span id="cam-pip-err-txt">Camera not available</span></div>
+    <div id="cam-pip-resize"><span></span><span></span><span></span></div>
   </div>
 </div>
 
@@ -1501,6 +1579,124 @@ function toggleTheme(){
 }
 
 document.addEventListener('DOMContentLoaded',libLoad);
+
+// ===================== CAMERA PiP =====================
+let camStream = null;
+let camActive = false;
+
+async function toggleCam(){
+  if(camActive){ turnOffCam(); return; }
+  await startCam();
+}
+
+async function startCam(){
+  const pip    = document.getElementById('cam-pip');
+  const video  = document.getElementById('cam-video');
+  const errBox = document.getElementById('cam-pip-err');
+  const errTxt = document.getElementById('cam-pip-err-txt');
+  const btn    = document.getElementById('cam-toggle-btn');
+
+  pip.classList.remove('pip-hidden');
+  errBox.style.display = 'none';
+  video.style.display  = 'block';
+
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video:{ facingMode:'user', width:{ideal:640}, height:{ideal:480} },
+      audio: false
+    });
+    video.srcObject = camStream;
+    camActive = true;
+    btn.innerHTML = '<i class="ti ti-camera"></i> Camera';
+    btn.classList.add('cam-on');
+  } catch(err){
+    video.style.display = 'none';
+    errBox.style.display = 'flex';
+    if(err.name === 'NotAllowedError')
+      errTxt.textContent = 'Camera permission denied. Allow camera in browser settings.';
+    else if(err.name === 'NotFoundError')
+      errTxt.textContent = 'No camera found on this device.';
+    else
+      errTxt.textContent = 'Could not access camera: ' + err.message;
+    camActive = false;
+  }
+}
+
+function turnOffCam(){
+  const pip   = document.getElementById('cam-pip');
+  const video = document.getElementById('cam-video');
+  const btn   = document.getElementById('cam-toggle-btn');
+
+  if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
+  video.srcObject = null;
+  pip.classList.add('pip-hidden');
+  camActive = false;
+  btn.innerHTML = '<i class="ti ti-camera"></i> Camera';
+  btn.classList.remove('cam-on');
+}
+
+// Stop camera when prompter closes
+const _origClosePt = closePt;
+closePt = function(){
+  turnOffCam();
+  _origClosePt();
+};
+
+// ---- DRAG to reposition ----
+(function(){
+  const pip = document.getElementById('cam-pip');
+  let dragging=false, ox=0, oy=0, startX=0, startY=0;
+
+  pip.addEventListener('pointerdown', e=>{
+    if(e.target.id==='cam-pip-off'||e.target.closest('#cam-pip-resize')) return;
+    dragging=true;
+    pip.setPointerCapture(e.pointerId);
+    const r = pip.getBoundingClientRect();
+    ox = e.clientX - r.left;
+    oy = e.clientY - r.top;
+    startX = e.clientX; startY = e.clientY;
+    e.stopPropagation();
+  });
+
+  pip.addEventListener('pointermove', e=>{
+    if(!dragging) return;
+    const pr = document.getElementById('prompter').getBoundingClientRect();
+    let nx = e.clientX - pr.left - ox;
+    let ny = e.clientY - pr.top  - oy;
+    nx = Math.max(0, Math.min(pr.width  - pip.offsetWidth,  nx));
+    ny = Math.max(0, Math.min(pr.height - pip.offsetHeight, ny));
+    pip.style.left   = nx+'px';
+    pip.style.top    = ny+'px';
+    pip.style.right  = 'auto';
+    pip.style.bottom = 'auto';
+  });
+
+  pip.addEventListener('pointerup', ()=>{ dragging=false; });
+  pip.addEventListener('pointercancel', ()=>{ dragging=false; });
+
+  // ---- RESIZE handle (drag up/down to resize) ----
+  const resizeEl = document.getElementById('cam-pip-resize');
+  let resizing=false, resizeStartY=0, resizeStartH=0, resizeStartW=0;
+
+  resizeEl.addEventListener('pointerdown', e=>{
+    resizing=true;
+    resizeEl.setPointerCapture(e.pointerId);
+    resizeStartY = e.clientY;
+    resizeStartH = pip.offsetHeight;
+    resizeStartW = pip.offsetWidth;
+    e.stopPropagation();
+  });
+  resizeEl.addEventListener('pointermove', e=>{
+    if(!resizing) return;
+    const delta = e.clientY - resizeStartY;
+    const ratio = resizeStartW / resizeStartH;
+    const newH  = Math.max(120, Math.min(500, resizeStartH + delta));
+    pip.style.height = newH+'px';
+    pip.style.width  = Math.round(newH * ratio)+'px';
+  });
+  resizeEl.addEventListener('pointerup', ()=>{ resizing=false; });
+  resizeEl.addEventListener('pointercancel', ()=>{ resizing=false; });
+})();
 </script>
 </body>
 </html>
